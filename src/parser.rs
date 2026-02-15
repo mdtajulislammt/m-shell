@@ -1,19 +1,12 @@
-pub struct Command {
-    pub name: String,
+pub struct CommandInput {
+    pub command: String,
     pub args: Vec<String>,
 }
 
-pub fn parse(input: &str) -> Command {
-    let parts: Vec<&str> = input.trim().split_whitespace().collect();
-    if parts.is_empty() {
-        return Command {
-            name: String::new(),
-            args: Vec::new(),
-        };
-    }
+pub fn parse_input(input: &str) -> CommandInput {
+    let mut parts = input.trim().split_whitespace();
+    let command = parts.next().unwrap_or("").to_string();
+    let args = parts.map(|s| s.to_string()).collect();
 
-    let name = parts[0].to_string();
-    let args = parts[1..].iter().map(|s| s.to_string()).collect();
-
-    Command { name, args }
+    CommandInput { command, args }
 }

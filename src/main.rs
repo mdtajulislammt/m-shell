@@ -1,10 +1,8 @@
-mod shell;
 mod parser;
 mod commands;
-
-use shell::Shell;
+mod shell;
 
 fn main() {
-    let mut shell = Shell::new();
-    shell.run();
+    println!("--- M-Shell Started ---");
+    shell::run_shell_loop();
 }

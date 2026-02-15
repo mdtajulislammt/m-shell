@@ -1,44 +1,45 @@
-use std::io::{self, Write};
+use std::process::Command;
 use crate::parser;
 use crate::commands;
+use rustyline::error::ReadlineError;
 
-pub struct Shell {
-    should_exit: bool,
-}
+pub fn run_shell_loop() {
+    let mut rl = rustyline::DefaultEditor::new().expect("Failed to init Editor");
 
-impl Shell {
-    pub fn new() -> Self {
-        Shell { should_exit: false }
-    }
+    loop {
+        let cwd = std::env::current_dir().unwrap();
+        let prompt = format!("m-shell:{} $ ", cwd.display());
+        
+        match rl.readline(&prompt) {
+            Ok(line) => {
+                if line.trim().is_empty() { continue; }
+                rl.add_history_entry(line.as_str()).ok();
 
-    pub fn run(&mut self) {
-        let stdin = io::stdin();
-        let mut stdout = io::stdout();
+                let input = parser::parse_input(&line);
 
-        while !self.should_exit {
-            print!("> ");
-            stdout.flush().unwrap();
+                if commands::handle_builtin(&input.command, &input.args) {
+                    continue;
+                }
 
-            let mut input = String::new();
-            if stdin.read_line(&mut input).is_err() {
+                execute_external(input.command, input.args);
+            },
+            Err(ReadlineError::Interrupted) => continue, // Ctrl-C
+            Err(ReadlineError::Eof) => break,           // Ctrl-D
+            Err(err) => {
+                println!("Error: {:?}", err);
                 break;
             }
-
-            let input = input.trim();
-            if input.is_empty() {
-                continue;
-            }
-
-            let command = parser::parse(input);
-            self.execute(command);
         }
     }
+}
 
-    fn execute(&mut self, command: parser::Command) {
-        match command.name.as_str() {
-            "exit" => self.should_exit = true,
-            "cd" => commands::cd::execute(&command.args),
-            _ => commands::builtin::execute(&command),
-        }
+fn execute_external(cmd: String, args: Vec<String>) {
+    let output = Command::new(cmd).args(args).spawn();
+
+    match output {
+        Ok(mut child) => {
+            child.wait().expect("Command failed to finish");
+        },
+        Err(e) => eprintln!("m-shell: command not found: {}", e),
     }
 }
